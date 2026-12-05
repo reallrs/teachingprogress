@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教學進度追蹤系統 | Teaching Progress Tracker</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 月曆格子最小高度 */
+        .calendar-cell {
+            min-height: 110px;
+        }
+        @media (max-width: 640px) {
+            .calendar-cell {
+                min-height: 85px;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row justify-between items-center py-3 sm:h-16 gap-3 sm:gap-0">
+                <!-- Logo 與標題 -->
+                <div class="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-start">
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                        </div>
+                        <h1 class="text-xl font-bold tracking-tight text-slate-900">教學進度日誌</h1>
+                    </div>
+                    <!-- 手機版新增按鈕 -->
+                    <div class="flex items-center gap-1.5 sm:hidden">
+                        <button onclick="openSyncModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-lg text-sm font-medium flex items-center justify-center transition-colors" title="雲端同步與備份">
+                            <i data-lucide="cloud" class="w-4 h-4 text-indigo-600"></i>
+                        </button>
+                        <button onclick="openRecordModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 shadow-sm transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>記錄</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 檢視切換器 (Tab Switcher) -->
+                <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 w-full sm:w-auto">
+                    <button id="btn-view-class" onclick="switchView('class')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-white text-indigo-600 shadow-sm">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span>依班級檢視</span>
+                    </button>
+                    <button id="btn-view-calendar" onclick="switchView('calendar')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-600 hover:text-slate-900">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                        <span>依日期月曆</span>
+                    </button>
+                </div>
+
+                <!-- 桌面版操作按鈕群 -->
+                <div class="hidden sm:flex items-center gap-2.5">
+                    <button onclick="openSyncModal()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="cloud" class="w-4 h-4"></i>
+                        <span>跨裝置同步</span>
+                    </button>
+                    <button onclick="openClassManagerModal()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="folder-cog" class="w-4 h-4 text-slate-500"></i>
+                        <span>管理班級</span>
+                    </button>
+                    <button onclick="openRecordModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 shadow-sm transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>新增進度</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ==================== 視圖一：依班級檢視 ==================== -->
+        <div id="view-class" class="space-y-6">
+            <!-- 班級選擇器與工具列 -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div class="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0" id="class-tabs-container">
+                    <!-- 動態生成班級標籤 -->
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
+                    <button onclick="openClassManagerModal()" class="sm:hidden text-slate-600 hover:text-slate-900 text-sm font-medium flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                        <i data-lucide="folder-cog" class="w-4 h-4"></i>
+                        <span>管理班級</span>
+                    </button>
+                    <div class="relative flex-1 sm:w-56">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-input" oninput="renderClassView()" placeholder="搜尋進度內容或作業..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 進度時間軸列表 -->
+            <div id="class-records-container" class="space-y-4">
+                <!-- 動態生成該班級的進度卡片 -->
+            </div>
+        </div>
+
+        <!-- ==================== 視圖二：依日期月曆檢視 ==================== -->
+        <div id="view-calendar" class="hidden space-y-4">
+            <!-- 月曆控制列 -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <button onclick="changeMonth(-1)" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors" title="上個月">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <h2 id="calendar-month-title" class="text-lg sm:text-xl font-bold text-slate-900 min-w-[140px] text-center">2026年 12月</h2>
+                    <button onclick="changeMonth(1)" class="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors" title="下個月">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="goToToday()" class="ml-1 px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors">
+                        今天
+                    </button>
+                </div>
+
+                <!-- 班級圖例篩選 -->
+                <div class="flex flex-wrap items-center gap-2 justify-center" id="calendar-legend">
+                    <!-- 動態生成班級色標 -->
+                </div>
+            </div>
+
+            <!-- 月曆本體 -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <!-- 星期標頭 -->
+                <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-center py-2.5 text-xs sm:text-sm font-semibold text-slate-600">
+                    <div class="text-rose-500">週日</div>
+                    <div>週一</div>
+                    <div>週二</div>
+                    <div>週三</div>
+                    <div>週四</div>
+                    <div>週五</div>
+                    <div class="text-indigo-500">週六</div>
+                </div>
+                <!-- 日期格子網格 -->
+                <div id="calendar-grid" class="grid grid-cols-7 divide-x divide-y divide-slate-100">
+                    <!-- 動態生成月曆格子 -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== 彈窗一：新增/編輯進度記錄 ==================== -->
+    <div id="record-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-100 overflow-hidden transform transition-all">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">新增教學進度</h3>
+                <button onclick="closeRecordModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="record-form" onsubmit="saveRecord(event)" class="p-6 space-y-4">
+                <input type="hidden" id="record-id">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">選擇班級 *</label>
+                        <select id="record-class" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <!-- 動態填入班級 -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">上課日期 *</label>
+                        <input type="date" id="record-date" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">教學內容與進度備註 *</label>
+                    <textarea id="record-notes" required rows="3" placeholder="記錄講解到的頁數、學生吸收狀況、下次提醒事項..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">指派作業 / 測驗</label>
+                    <input type="text" id="record-homework" placeholder="例如：習作 P.24~26，下週一小考" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="record-completed" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" checked>
+                    <label for="record-completed" class="text-sm text-slate-700 select-none">標記為「已完成授課」（取消勾選則視為「預計進度」）</label>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeRecordModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm transition-colors">
+                        儲存進度
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗二：管理班級 ==================== -->
+    <div id="class-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-lg font-bold text-slate-900">管理授課班級</h3>
+                <button onclick="closeClassManagerModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <!-- 新增班級表單 -->
+                <form onsubmit="addNewClass(event)" class="flex gap-2">
+                    <input type="text" id="new-class-name" required placeholder="輸入新班級名稱 (如: 803班)" class="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    <select id="new-class-color" class="px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none">
+                        <option value="indigo">靛藍色</option>
+                        <option value="emerald">翡翠綠</option>
+                        <option value="amber">琥珀黃</option>
+                        <option value="rose">玫瑰紅</option>
+                        <option value="sky">天空藍</option>
+                        <option value="purple">紫羅蘭</option>
+                    </select>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors whitespace-nowrap">
+                        新增
+                    </button>
+                </form>
+
+                <!-- 現有班級列表 -->
+                <div>
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">現有班級列表</h4>
+                    <div id="manage-class-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        <!-- 動態生成班級列表 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗三：單日進度詳情 (從月曆點擊開啟) ==================== -->
+    <div id="day-detail-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="calendar-days" class="w-5 h-5 text-indigo-600"></i>
+                    <h3 id="day-detail-title" class="text-lg font-bold text-slate-900">2026-12-05 教學進度</h3>
+                </div>
+                <button onclick="closeDayDetailModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div id="day-detail-list" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                    <!-- 動態生成當日進度 -->
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-between items-center">
+                    <button onclick="closeDayDetailModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">
+                        關閉
+                    </button>
+                    <button id="btn-add-on-date" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl flex items-center gap-1.5 shadow-sm transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>在此日新增進度</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗四：跨裝置同步與備份 ==================== -->
+    <div id="sync-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i>
+                    <h3 class="text-lg font-bold text-slate-900">跨裝置雲端同步</h3>
+                </div>
+                <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <!-- 同步代碼區塊 -->
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-indigo-800 uppercase tracking-wider">專屬雲端同步代碼</span>
+                        <span id="cloud-status-badge" class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>本機自動儲存中
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        發布到 GitHub Pages 或本機開啟時，資料會自動儲存在此裝置。若要<strong>跨手機與電腦即時同步</strong>，可貼上免費的 Firebase Realtime Database 網址（選填）：
+                    </p>
+                    <div class="space-y-2">
+                        <input type="url" id="firebase-url-input" class="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" placeholder="https://你的專案-default-rtdb.firebaseio.com">
+                        <div class="flex gap-2">
+                            <input type="text" id="sync-code-input" class="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-xl text-sm font-mono font-bold text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" placeholder="進度表代碼 (如: MATH801)">
+                            <button onclick="connectSyncCode()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-medium transition-colors whitespace-nowrap">
+                                儲存並連線
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 檔案備份與還原區塊 -->
+                <div class="border-t border-slate-100 pt-4 space-y-2.5">
+                    <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">離線備份檔 (JSON)</h4>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="exportBackupJSON()" class="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-medium transition-colors">
+                            <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                            <span>匯出備份檔</span>
+                        </button>
+                        <label class="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-medium transition-colors cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i>
+                            <span>匯入還原檔</span>
+                            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂提示訊息 Toast (取代 alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">操作成功</span>
+    </div>
+
+    <script type="module">
+        // ==================== 儲存與跨裝置雲端同步管理 (適配 GitHub Pages 與本機使用) ====================
+        let currentSyncCode = 'TEACHER-801';
+        let customFirebaseUrl = '';
+        let pollingTimer = null;
+        let isSaving = false;
+
+        try {
+            const urlParams = new URLSearchParams(window.location.search);
+            const savedCode = localStorage.getItem('teaching_tracker_active_code');
+            const savedFbUrl = localStorage.getItem('teaching_tracker_firebase_url');
+            currentSyncCode = (urlParams.get('code') || savedCode || 'TEACHER-801').trim().toUpperCase();
+            customFirebaseUrl = (urlParams.get('db') || savedFbUrl || '').trim().replace(/\/$/, '');
+        } catch (e) {}
+
+        // ==================== 狀態與預設資料管理 ====================
+        const COLOR_MAP = {
+            indigo: { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', dot: 'bg-indigo-500', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+            emerald: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            amber: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+            rose: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-500', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+            sky: { bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', dot: 'bg-sky-500', badge: 'bg-sky-100 text-sky-800 border-sky-200' },
+            purple: { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', dot: 'bg-purple-500', badge: 'bg-purple-100 text-purple-800 border-purple-200' }
+        };
+
+        function getTodayStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        const DEFAULT_CLASSES = [
+            { id: 'c_801', name: '801班 數學', color: 'indigo' },
+            { id: 'c_802', name: '802班 數學', color: 'emerald' },
+            { id: 'c_803', name: '803班 數學', color: 'amber' }
+        ];
+
+        const DEFAULT_RECORDS = [
+            { id: 'r_1', classId: 'c_801', date: getTodayStr(0), notes: '講解一元二次方程式配方法（課本 P.142~146），完成隨堂練習 1~3 題。', homework: '習作 P.48~50', completed: true },
+            { id: 'r_2', classId: 'c_802', date: getTodayStr(-1), notes: '檢討上週小考卷，進入公式解推導與判別式應用。', homework: '訂正考卷＋講義 P.88', completed: true },
+            { id: 'r_3', classId: 'c_801', date: getTodayStr(2), notes: '預計進行公式解綜合應用題演練與分組搶答。', homework: '準備下週三小考', completed: false }
+        ];
+
+        const now = new Date();
+        const state = {
+            currentView: 'class',
+            selectedClassId: 'all',
+            calendarYear: now.getFullYear(),
+            calendarMonth: now.getMonth(),
+            classes: [],
+            records: [],
+            lastUpdated: 0
+        };
+
+        // ==================== 儲存核心 (優先本機 localStorage + 選填 Firebase 雲端即時同步) ====================
+        function getStorageKey(code) {
+            return 'teaching_tracker_data_' + encodeURIComponent(code.toUpperCase());
+        }
+
+        async function loadDataForCode(code, isInitial = false) {
+            const cleanCode = code.trim().toUpperCase();
+            currentSyncCode = cleanCode;
+
+            try {
+                localStorage.setItem('teaching_tracker_active_code', cleanCode);
+                if (customFirebaseUrl) {
+                    localStorage.setItem('teaching_tracker_firebase_url', customFirebaseUrl);
+                } else {
+                    localStorage.removeItem('teaching_tracker_firebase_url');
+                }
+            } catch (e) {}
+
+            const syncInput = document.getElementById('sync-code-input');
+            const fbInput = document.getElementById('firebase-url-input');
+            if (syncInput) syncInput.value = cleanCode;
+            if (fbInput) fbInput.value = customFirebaseUrl;
+
+            let loadedData = null;
+
+            // 1. 若有設定 Firebase Realtime Database 網址，優先從雲端讀取最新資料
+            if (customFirebaseUrl) {
+                updateCloudStatusUI('syncing');
+                try {
+                    const dbEndpoint = `${customFirebaseUrl}/teaching_logs/${encodeURIComponent(cleanCode)}.json`;
+                    const res = await fetch(dbEndpoint, { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && Array.isArray(data.classes)) {
+                            loadedData = data;
+                        }
+                    }
+                    updateCloudStatusUI('connected');
+                } catch (e) {
+                    console.warn('雲端讀取異常，改用本機資料', e);
+                    updateCloudStatusUI('offline');
+                }
+            } else {
+                updateCloudStatusUI('local');
+            }
+
+            // 2. 讀取瀏覽器本機儲存 (localStorage)
+            if (!loadedData) {
+                try {
+                    const localStr = localStorage.getItem(getStorageKey(cleanCode));
+                    if (localStr) {
+                        const parsed = JSON.parse(localStr);
+                        if (parsed && Array.isArray(parsed.classes)) {
+                            loadedData = parsed;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (loadedData) {
+                if (isInitial || (loadedData.lastUpdated && loadedData.lastUpdated > state.lastUpdated)) {
+                    state.classes = loadedData.classes;
+                    state.records = loadedData.records || [];
+                    state.lastUpdated = loadedData.lastUpdated || Date.now();
+                    if (state.selectedClassId !== 'all' && !state.classes.some(c => c.id === state.selectedClassId)) {
+                        state.selectedClassId = 'all';
+                    }
+                    renderAll();
+                }
+            } else if (isInitial) {
+                // 全新空間：載入預設範例並立刻存檔
+                state.classes = JSON.parse(JSON.stringify(DEFAULT_CLASSES));
+                state.records = JSON.parse(JSON.stringify(DEFAULT_RECORDS));
+                state.lastUpdated = Date.now();
+                renderAll();
+                await saveDataToCloud(true);
+            }
+        }
+
+        async function saveDataToCloud(silent = false) {
+            isSaving = true;
+            state.lastUpdated = Date.now();
+
+            const payload = {
+                classes: state.classes,
+                records: state.records,
+                lastUpdated: state.lastUpdated
+            };
+
+            // 1. 立即存入本機 localStorage (GitHub Pages 與單機網頁永久有效)
+            try {
+                localStorage.setItem(getStorageKey(currentSyncCode), JSON.stringify(payload));
+            } catch (e) {}
+
+            // 2. 若有設定 Firebase 網址，同步推送到雲端
+            if (customFirebaseUrl) {
+                updateCloudStatusUI('syncing');
+                try {
+                    const dbEndpoint = `${customFirebaseUrl}/teaching_logs/${encodeURIComponent(currentSyncCode)}.json`;
+                    const res = await fetch(dbEndpoint, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        updateCloudStatusUI('connected');
+                        if (!silent) showToast('已同步儲存至雲端與本機');
+                    } else {
+                        updateCloudStatusUI('offline');
+                    }
+                } catch (e) {
+                    updateCloudStatusUI('offline');
+                }
+            } else {
+                updateCloudStatusUI('local');
+                if (!silent) showToast('已自動儲存至此裝置');
+            }
+
+            isSaving = false;
+        }
+
+        function updateCloudStatusUI(status) {
+            const badge = document.getElementById('cloud-status-badge');
+            if (!badge) return;
+            if (status === 'connected') {
+                badge.className = 'inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>雲端跨裝置同步中';
+            } else if (status === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>同步處理中...';
+            } else if (status === 'local') {
+                badge.className = 'inline-flex items-center gap-1 text-xs font-medium text-indigo-700 bg-indigo-100 px-2.5 py-0.5 rounded-full';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>本機瀏覽器自動存檔';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 text-xs font-medium text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>雲端連線失敗（已存本機）';
+            }
+        }
+
+        // ==================== 檢視切換與渲染主流程 ====================
+        function switchView(view) {
+            state.currentView = view;
+            const btnClass = document.getElementById('btn-view-class');
+            const btnCal = document.getElementById('btn-view-calendar');
+            const viewClassEl = document.getElementById('view-class');
+            const viewCalEl = document.getElementById('view-calendar');
+
+            if (view === 'class') {
+                btnClass.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-white text-indigo-600 shadow-sm';
+                btnCal.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-600 hover:text-slate-900';
+                viewClassEl.classList.remove('hidden');
+                viewCalEl.classList.add('hidden');
+                renderClassView();
+            } else {
+                btnCal.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-white text-indigo-600 shadow-sm';
+                btnClass.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-600 hover:text-slate-900';
+                viewCalEl.classList.remove('hidden');
+                viewClassEl.classList.add('hidden');
+                renderCalendarView();
+            }
+            lucide.createIcons();
+        }
+
+        function renderAll() {
+            renderClassTabs();
+            if (state.currentView === 'class') {
+                renderClassView();
+            } else {
+                renderCalendarView();
+            }
+            lucide.createIcons();
+        }
+
+        // ==================== 視圖一：班級進度渲染 ====================
+        function renderClassTabs() {
+            const container = document.getElementById('class-tabs-container');
+            if (!container) return;
+
+            let html = `
+                <button onclick="selectClassFilter('all')" class="px-3.5 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${state.selectedClassId === 'all' ? 'bg-slate-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    全部班級 (${state.records.length})
+                </button>
+            `;
+
+            state.classes.forEach(cls => {
+                const count = state.records.filter(r => r.classId === cls.id).length;
+                const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                const isSelected = state.selectedClassId === cls.id;
+                html += `
+                    <button onclick="selectClassFilter('${cls.id}')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all border ${isSelected ? `${colors.bg} ${colors.text} ${colors.border} shadow-sm ring-1 ring-inset ring-current/20` : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                        <span class="w-2 h-2 rounded-full ${colors.dot}"></span>
+                        <span>${escapeHTML(cls.name)}</span>
+                        <span class="text-xs opacity-75">(${count})</span>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function selectClassFilter(classId) {
+            state.selectedClassId = classId;
+            renderClassTabs();
+            renderClassView();
+        }
+
+        function renderClassView() {
+            const container = document.getElementById('class-records-container');
+            if (!container) return;
+
+            const keyword = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+
+            // 篩選記錄
+            let filtered = state.records.filter(r => {
+                const matchClass = state.selectedClassId === 'all' || r.classId === state.selectedClassId;
+                const matchSearch = !keyword ||
+                    (r.notes && r.notes.toLowerCase().includes(keyword)) ||
+                    (r.homework && r.homework.toLowerCase().includes(keyword));
+                return matchClass && matchSearch;
+            });
+
+            // 依日期由新到舊排序
+            filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (state.classes.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto">
+                            <i data-lucide="folder-plus" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">尚未建立任何班級</h3>
+                        <p class="text-sm text-slate-500">請先建立您的授課班級，即可開始記錄教學進度。</p>
+                        <button onclick="openClassManagerModal()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>新增班級</span>
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+                        <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
+                            <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">目前沒有符合條件的教學記錄</h3>
+                        <p class="text-sm text-slate-500">點擊右上角「新增進度」來建立第一筆教學日誌吧！</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(record => {
+                const cls = state.classes.find(c => c.id === record.classId) || { name: '未知班級', color: 'indigo' };
+                const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                const statusBadge = record.completed
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"><i data-lucide="check-circle-2" class="w-3 h-3"></i>已授課</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200"><i data-lucide="clock" class="w-3 h-3"></i>預計進度</span>`;
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <span class="px-3 py-1 rounded-lg text-xs font-bold border ${colors.badge}">
+                                    ${escapeHTML(cls.name)}
+                                </span>
+                                <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                                    <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
+                                    ${record.date} (${getWeekdayName(record.date)})
+                                </span>
+                                ${statusBadge}
+                            </div>
+                            <div class="flex items-center gap-1 self-end sm:self-auto">
+                                <button onclick="openRecordModal('${record.id}')" class="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="編輯進度">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteRecord('${record.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="刪除進度">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="pt-3.5 space-y-2.5">
+                            <p class="text-slate-800 text-sm sm:text-base leading-relaxed whitespace-pre-line">${escapeHTML(record.notes)}</p>
+                            ${record.homework ? `
+                                <div class="inline-flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs sm:text-sm text-slate-600">
+                                    <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                                    <span class="font-medium text-slate-700">作業/測驗：</span>
+                                    <span>${escapeHTML(record.homework)}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== 視圖二：月曆渲染 ====================
+        function renderCalendarView() {
+            const titleEl = document.getElementById('calendar-month-title');
+            const legendEl = document.getElementById('calendar-legend');
+            const gridEl = document.getElementById('calendar-grid');
+            if (!titleEl || !gridEl) return;
+
+            titleEl.textContent = `${state.calendarYear}年 ${state.calendarMonth + 1}月`;
+
+            // 渲染圖例
+            if (legendEl) {
+                legendEl.innerHTML = state.classes.map(cls => {
+                    const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                    return `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-50 border border-slate-200 text-slate-700">
+                            <span class="w-2 h-2 rounded-full ${colors.dot}"></span>
+                            ${escapeHTML(cls.name)}
+                        </span>
+                    `;
+                }).join('');
+            }
+
+            const firstDay = new Date(state.calendarYear, state.calendarMonth, 1).getDay();
+            const daysInMonth = new Date(state.calendarYear, state.calendarMonth + 1, 0).getDate();
+            const todayStr = getTodayStr();
+
+            let cellsHtml = '';
+
+            // 補齊月初空白格
+            for (let i = 0; i < firstDay; i++) {
+                cellsHtml += `<div class="calendar-cell bg-slate-50/60 p-1.5 sm:p-2"></div>`;
+            }
+
+            // 渲染當月每一天
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${state.calendarYear}-${String(state.calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isToday = dateStr === todayStr;
+                const dayRecords = state.records.filter(r => r.date === dateStr);
+
+                const badgesHtml = dayRecords.map(r => {
+                    const cls = state.classes.find(c => c.id === r.classId) || { name: '未知', color: 'indigo' };
+                    const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                    const shortNote = r.notes ? r.notes.slice(0, 14) + (r.notes.length > 14 ? '...' : '') : '';
+                    return `
+                        <div class="px-1.5 py-1 rounded-md text-[11px] sm:text-xs font-medium border truncate ${colors.badge} ${!r.completed ? 'border-dashed opacity-80' : ''}" title="${escapeHTML(cls.name)}: ${escapeHTML(r.notes)}">
+                            <span class="font-bold">${escapeHTML(cls.name)}</span>
+                            <span class="hidden sm:inline opacity-90">· ${escapeHTML(shortNote)}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                cellsHtml += `
+                    <div onclick="openDayDetailModal('${dateStr}')" class="calendar-cell bg-white hover:bg-indigo-50/30 p-1.5 sm:p-2 cursor-pointer transition-colors flex flex-col gap-1 group">
+                        <div class="flex justify-between items-center">
+                            <span class="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-semibold ${isToday ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-700 group-hover:bg-slate-100'}">
+                                ${day}
+                            </span>
+                            ${dayRecords.length > 0 ? `<span class="text-[10px] font-medium text-slate-400 sm:hidden">${dayRecords.length}筆</span>` : ''}
+                        </div>
+                        <div class="space-y-1 overflow-y-auto max-h-24">
+                            ${badgesHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            gridEl.innerHTML = cellsHtml;
+        }
+
+        function changeMonth(delta) {
+            state.calendarMonth += delta;
+            if (state.calendarMonth > 11) {
+                state.calendarMonth = 0;
+                state.calendarYear++;
+            } else if (state.calendarMonth < 0) {
+                state.calendarMonth = 11;
+                state.calendarYear--;
+            }
+            renderCalendarView();
+        }
+
+        function goToToday() {
+            const d = new Date();
+            state.calendarYear = d.getFullYear();
+            state.calendarMonth = d.getMonth();
+            renderCalendarView();
+        }
+
+        // ==================== 彈窗一：新增/編輯進度 ====================
+        function openRecordModal(recordId = null, presetDate = null) {
+            if (state.classes.length === 0) {
+                showToast('請先新增至少一個授課班級');
+                openClassManagerModal();
+                return;
+            }
+
+            const modal = document.getElementById('record-modal');
+            const titleEl = document.getElementById('modal-title');
+            const classSelect = document.getElementById('record-class');
+            const dateInput = document.getElementById('record-date');
+            const notesInput = document.getElementById('record-notes');
+            const hwInput = document.getElementById('record-homework');
+            const completedInput = document.getElementById('record-completed');
+            const idInput = document.getElementById('record-id');
+
+            // 填入班級選單
+            classSelect.innerHTML = state.classes.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+
+            if (recordId) {
+                const rec = state.records.find(r => r.id === recordId);
+                if (!rec) return;
+                titleEl.textContent = '編輯教學進度';
+                idInput.value = rec.id;
+                classSelect.value = rec.classId;
+                dateInput.value = rec.date;
+                notesInput.value = rec.notes;
+                hwInput.value = rec.homework || '';
+                completedInput.checked = rec.completed;
+            } else {
+                titleEl.textContent = '新增教學進度';
+                idInput.value = '';
+                if (state.selectedClassId !== 'all' && state.classes.some(c => c.id === state.selectedClassId)) {
+                    classSelect.value = state.selectedClassId;
+                }
+                dateInput.value = presetDate || getTodayStr();
+                notesInput.value = '';
+                hwInput.value = '';
+                completedInput.checked = true;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeRecordModal() {
+            document.getElementById('record-modal').classList.add('hidden');
+        }
+
+        async function saveRecord(event) {
+            event.preventDefault();
+            const id = document.getElementById('record-id').value;
+            const classId = document.getElementById('record-class').value;
+            const date = document.getElementById('record-date').value;
+            const notes = document.getElementById('record-notes').value.trim();
+            const homework = document.getElementById('record-homework').value.trim();
+            const completed = document.getElementById('record-completed').checked;
+
+            if (!classId || !date || !notes) return;
+
+            if (id) {
+                const idx = state.records.findIndex(r => r.id === id);
+                if (idx !== -1) {
+                    state.records[idx] = { id, classId, date, notes, homework, completed };
+                }
+            } else {
+                state.records.push({
+                    id: 'r_' + Date.now(),
+                    classId,
+                    date,
+                    notes,
+                    homework,
+                    completed
+                });
+            }
+
+            closeRecordModal();
+            renderAll();
+            await saveDataToCloud();
+        }
+
+        async function deleteRecord(recordId) {
+            state.records = state.records.filter(r => r.id !== recordId);
+            renderAll();
+            // 若單日彈窗開啟中則同步刷新
+            const dayModal = document.getElementById('day-detail-modal');
+            if (!dayModal.classList.contains('hidden')) {
+                const currentTitleDate = document.getElementById('day-detail-title').dataset.date;
+                if (currentTitleDate) openDayDetailModal(currentTitleDate);
+            }
+            await saveDataToCloud();
+        }
+
+        // ==================== 彈窗二：管理班級 ====================
+        function openClassManagerModal() {
+            renderManageClassList();
+            document.getElementById('class-modal').classList.remove('hidden');
+        }
+
+        function closeClassManagerModal() {
+            document.getElementById('class-modal').classList.add('hidden');
+        }
+
+        function renderManageClassList() {
+            const listEl = document.getElementById('manage-class-list');
+            if (!listEl) return;
+
+            if (state.classes.length === 0) {
+                listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-4">目前沒有任何班級，請在上方輸入名稱新增。</p>`;
+                return;
+            }
+
+            listEl.innerHTML = state.classes.map(cls => {
+                const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                const count = state.records.filter(r => r.classId === cls.id).length;
+                return `
+                    <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full ${colors.dot}"></span>
+                            <span class="text-sm font-semibold text-slate-800">${escapeHTML(cls.name)}</span>
+                            <span class="text-xs text-slate-400">(${count} 筆進度)</span>
+                        </div>
+                        <button onclick="deleteClass('${cls.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="刪除班級">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        async function addNewClass(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('new-class-name');
+            const colorSelect = document.getElementById('new-class-color');
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            state.classes.push({
+                id: 'c_' + Date.now(),
+                name,
+                color: colorSelect.value
+            });
+
+            nameInput.value = '';
+            renderManageClassList();
+            renderAll();
+            await saveDataToCloud();
+        }
+
+        async function deleteClass(classId) {
+            state.classes = state.classes.filter(c => c.id !== classId);
+            state.records = state.records.filter(r => r.classId !== classId);
+            if (state.selectedClassId === classId) {
+                state.selectedClassId = 'all';
+            }
+            renderManageClassList();
+            renderAll();
+            await saveDataToCloud();
+        }
+
+        // ==================== 彈窗三：單日進度詳情 ====================
+        function openDayDetailModal(dateStr) {
+            const modal = document.getElementById('day-detail-modal');
+            const titleEl = document.getElementById('day-detail-title');
+            const listEl = document.getElementById('day-detail-list');
+            const addBtn = document.getElementById('btn-add-on-date');
+
+            titleEl.textContent = `${dateStr} (${getWeekdayName(dateStr)}) 教學進度`;
+            titleEl.dataset.date = dateStr;
+
+            const dayRecords = state.records.filter(r => r.date === dateStr);
+
+            if (dayRecords.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 space-y-2">
+                        <i data-lucide="calendar-off" class="w-8 h-8 mx-auto opacity-60"></i>
+                        <p class="text-sm">這一天還沒有記錄任何教學進度</p>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = dayRecords.map(rec => {
+                    const cls = state.classes.find(c => c.id === rec.classId) || { name: '未知班級', color: 'indigo' };
+                    const colors = COLOR_MAP[cls.color] || COLOR_MAP.indigo;
+                    return `
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-md text-xs font-bold border ${colors.badge}">${escapeHTML(cls.name)}</span>
+                                    <span class="text-xs font-medium ${rec.completed ? 'text-emerald-600' : 'text-amber-600'}">
+                                        ${rec.completed ? '● 已授課' : '○ 預計進度'}
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="closeDayDetailModal(); openRecordModal('${rec.id}')" class="p-1 text-slate-400 hover:text-indigo-600 rounded" title="編輯">
+                                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteRecord('${rec.id}')" class="p-1 text-slate-400 hover:text-rose-600 rounded" title="刪除">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-800 whitespace-pre-line">${escapeHTML(rec.notes)}</p>
+                            ${rec.homework ? `<p class="text-xs text-slate-500 font-medium">作業/測驗：${escapeHTML(rec.homework)}</p>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            addBtn.onclick = () => {
+                closeDayDetailModal();
+                openRecordModal(null, dateStr);
+            };
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDayDetailModal() {
+            document.getElementById('day-detail-modal').classList.add('hidden');
+        }
+
+        // ==================== 彈窗四：跨裝置雲端同步與備份 ====================
+        function openSyncModal() {
+            document.getElementById('sync-code-input').value = currentSyncCode;
+            document.getElementById('firebase-url-input').value = customFirebaseUrl;
+            document.getElementById('sync-modal').classList.remove('hidden');
+        }
+
+        function closeSyncModal() {
+            document.getElementById('sync-modal').classList.add('hidden');
+        }
+
+        async function connectSyncCode() {
+            const input = document.getElementById('sync-code-input');
+            const fbInput = document.getElementById('firebase-url-input');
+            const newCode = input.value.trim().toUpperCase();
+            const newFbUrl = fbInput.value.trim().replace(/\/$/, '');
+
+            if (!newCode) {
+                showToast('請輸入有效的進度表代碼');
+                return;
+            }
+
+            customFirebaseUrl = newFbUrl;
+            state.lastUpdated = 0;
+            await loadDataForCode(newCode, true);
+            showToast(customFirebaseUrl ? '已連線至雲端資料庫！' : '已切換本機進度表：' + newCode);
+        }
+
+        function exportBackupJSON() {
+            const data = {
+                syncCode: currentSyncCode,
+                exportedAt: new Date().toISOString(),
+                classes: state.classes,
+                records: state.records
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `教學進度備份_${currentSyncCode}_${getTodayStr()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出備份檔');
+        }
+
+        async function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.classes) && Array.isArray(parsed.records)) {
+                        state.classes = parsed.classes;
+                        state.records = parsed.records;
+                        state.selectedClassId = 'all';
+                        renderAll();
+                        await saveDataToCloud();
+                        showToast('備份資料還原並同步成功！');
+                        closeSyncModal();
+                    } else {
+                        showToast('備份檔格式不正確');
+                    }
+                } catch (err) {
+                    showToast('讀取備份檔失敗');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==================== 工具函式與全域綁定 ====================
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function getWeekdayName(dateStr) {
+            const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return days[new Date(y, m - 1, d).getDay()];
+        }
+
+        // 暴露函式給 HTML inline onclick 呼叫
+        Object.assign(window, {
+            switchView,
+            selectClassFilter,
+            renderClassView,
+            changeMonth,
+            goToToday,
+            openRecordModal,
+            closeRecordModal,
+            saveRecord,
+            deleteRecord,
+            openClassManagerModal,
+            closeClassManagerModal,
+            addNewClass,
+            deleteClass,
+            openDayDetailModal,
+            closeDayDetailModal,
+            openSyncModal,
+            closeSyncModal,
+            connectSyncCode,
+            exportBackupJSON,
+            importBackupJSON
+        });
+
+        // 啟動應用程式
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            await loadDataForCode(currentSyncCode, true);
+            // 若有設定雲端網址，每 15 秒檢查一次其他裝置更新
+            pollingTimer = setInterval(() => {
+                if (!isSaving && customFirebaseUrl) {
+                    loadDataForCode(currentSyncCode, false);
+                }
+            }, 15000);
+        });
+    </script>
+</body>
+</html>
